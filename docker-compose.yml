@@ -1,0 +1,57 @@
+version: "3.9"
+
+services:
+  redis:
+    image: redis:7.0
+    container_name: trip-redis
+    ports:
+      - "6379:6379"
+    restart: always
+
+  postgres:
+    image: postgres:13
+    container_name: trip-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: temporal
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "5432:5432"
+    restart: always
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  temporal:
+    image: temporalio/auto-setup:1.21
+    container_name: trip-temporal
+    environment:
+      DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_DB: temporal
+      POSTGRES_HOST: postgres
+      POSTGRES_SEEDS: postgres
+      DB_PORT: 5432
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "7233:7233"
+    restart: always
+
+  trip-api:
+    build:
+      context: .
+    container_name: trip-api
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    depends_on:
+      - temporal
+      - redis
+    restart: always
+    command: sh -c "npm run start"
+
+volumes:
+  postgres-data:
+    driver: local
